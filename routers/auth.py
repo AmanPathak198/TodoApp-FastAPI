@@ -21,7 +21,7 @@ SECRET_KEY = 'b197daa265a070e3a826a39c186d3555982f117b4799be36b492e77e7221b3a8'
 ALGORITHM = 'HS256'
 
 becrypt_context = CryptContext(schemes=['bcrypt'], deprecated = 'auto')
-oauth2_bearer = OAuth2PasswordBearer(tokenUrl='auth/token')
+oauth2_bearer = OAuth2PasswordBearer(tokenUrl='/auth/token')
 
 class CreatedUserRequest(BaseModel):
     username: str

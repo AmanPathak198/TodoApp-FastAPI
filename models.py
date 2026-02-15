@@ -13,6 +13,18 @@ class Users(Base):
     is_active = Column(Boolean, default=True)
     role = Column(String)
 
+class Test_Users(Base):
+    __tablename__ = "test_users"
+    id = Column(Integer, primary_key=True, index=True)
+    email = Column(String, unique=True)
+    username =Column(String, unique=True)
+    first_name = Column(String)
+    last_name = Column(String)
+    hashed_password = Column(String)
+    is_active = Column(Boolean, default=True)
+    role = Column(String)
+
+
 
 
 class Todos(Base):
