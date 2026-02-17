@@ -58,7 +58,7 @@ async def get_current_user(token:Annotated[str, Depends(oauth2_bearer)]):
 
 
 def create_access_token(username:str, user_id = int, expires_delta = timedelta):
-    encode = {'subs': username, 'id': user_id}
+    encode = {'sub': username, 'id': user_id}
     expire = datetime.now(timezone.utc) + expires_delta
     encode.update({'exp':expire})
     return jwt.encode(encode, SECRET_KEY, algorithm=ALGORITHM)

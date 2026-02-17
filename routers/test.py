@@ -24,6 +24,7 @@ def get_db():
     finally:
         db.close()
 db_dependency = Annotated[Session, Depends(get_db)]
+
 becrypt_context = CryptContext(schemes=['bcrypt'], deprecated = 'auto')
 oauth2_bearer = OAuth2PasswordBearer(tokenUrl='/test_auth/token')
 
@@ -40,7 +41,7 @@ ALGORITHM = 'HS256'
 
 #Creating Access Token
 def create_access_token(username:str, user_id: int, expires_delta = timedelta):
-    encode = {'subs': username, 'id': user_id}
+    encode = {'sub': username, 'id': user_id}
     expire = datetime.now(timezone.utc) + expires_delta
     encode.update({'exp':expire})
     return jwt.encode(encode, SECRET_KEY, algorithm=ALGORITHM)
@@ -48,7 +49,7 @@ def create_access_token(username:str, user_id: int, expires_delta = timedelta):
 #Getting current user and sending the token to endpoints for authorization
 async def get_current_user(token: Annotated[str, Depends(oauth2_bearer)]):
     try:
-        payload = jwt.decode(token, SECRET_KEY, algorithm = [ALGORITHM])
+        payload = jwt.decode(token, SECRET_KEY, algorithms = [ALGORITHM])
         username: str = payload.get('sub')
         user_id: int = payload.get('id')
 
@@ -58,6 +59,7 @@ async def get_current_user(token: Annotated[str, Depends(oauth2_bearer)]):
     except JWTError:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail='Could not validate user.')
 
+user_dependency = Annotated[dict, Depends(get_current_user)]
 
 # Class Section
 
@@ -73,6 +75,7 @@ class CreateUserRequest(BaseModel):
 
 class UpdateUserRequest(BaseModel):
     role:str
+
 #Get All Users
 @router.get("/", status_code=status.HTTP_200_OK)
 async def get_user(db: db_dependency):
@@ -107,10 +110,13 @@ async def craete_user(db:db_dependency, create_user_request : CreateUserRequest)
 
 #Update Role using UserID
 @router.put("/update_user/{user_id}", status_code=status.HTTP_204_NO_CONTENT)
-async def update_user(user_id:str, db: db_dependency, update_user_request: UpdateUserRequest):
-    user = db.query(Test_Users).filter(Test_Users.id == user_id).first()
-    if user is None:
-        raise HTTPException(status_code=404, detail="User ID not found !!")
+async def update_user(user_dep: user_dependency, db: db_dependency, update_user_request: UpdateUserRequest):
+    if user_dep is None:
+        raise HTTPException(status_code=404, detail="Authentication Failed")
+
+    user = db.query(Test_Users).filter(Test_Users.id == user_dep.get("id")).first()
+    # if user is None:
+    #     raise HTTPException(status_code=404, detail="User ID not found !!")
     
     user.role = update_user_request.role
     db.commit()
