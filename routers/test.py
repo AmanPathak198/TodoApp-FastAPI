@@ -7,6 +7,8 @@ from starlette import status
 from pydantic import BaseModel, Field
 from passlib.context import CryptContext
 from fastapi.security import OAuth2PasswordRequestForm
+from jose import jwt, JWTError
+from datetime import datetime, timedelta, timezone
 
 
 router = APIRouter(
@@ -26,13 +28,20 @@ becrypt_context = CryptContext(schemes=['bcrypt'], deprecated = 'auto')
 
 #Authenticate Users
 def authenticate_user(username: str, password:str, db):
-    user = db.query(Test_Users).filter(Test_Users.username == username)
+    user = db.query(Test_Users).filter(Test_Users.username == username).first()
     if not user:
         return False
-    if not becrypt_context.verify(password, Test_Users.hashed_password):
+    if not becrypt_context.verify(password, user.hashed_password):
         return False
     return user
-
+SECRET_KEY = 'b197daa265a070e3a826a39c186d3555982f117b4799be36b492e77e7221b3a8'
+ALGORITHM = 'HS256'
+#Creating Access Token
+def create_access_token(username:str, user_id: int, expires_delta = timedelta):
+    encode = {'subs': username, 'id': user_id}
+    expire = datetime.now(timezone.utc) + expires_delta
+    encode.update({'exp':expire})
+    return jwt.encode(encode, SECRET_KEY, algorithm=ALGORITHM)
 
 # Class Section
 
@@ -52,6 +61,10 @@ class UpdateUserRequest(BaseModel):
 @router.get("/", status_code=status.HTTP_200_OK)
 async def get_user(db: db_dependency):
     return db.query(Test_Users).all()
+
+class Token(BaseModel):
+    access_token : str
+    token_type: str
 
 #Get Users By User ID
 @router.get("/get_user/{user_id}", status_code=status.HTTP_200_OK)
@@ -94,4 +107,14 @@ async def delete_user(username:str, db: db_dependency ):
         raise HTTPException(status_code=404, detail="User not found !!")
     db.delete(user)
     db.commit()
+
+#Token
+@router.post("/token", response_model = Token)
+async def login_for_access_token(form_data: Annotated [OAuth2PasswordRequestForm, Depends()], db: db_dependency):
+    user = authenticate_user(form_data.username, form_data.password, db)
+    if not user:
+        raise HTTPException(status_code= status.HTTP_401_UNAUTHORIZED, detail= "Could not validate user.")
+    
+    token = create_access_token(user.username, user.id, timedelta(minutes=20))
+    return {'access_token':token, 'token_type': 'bearer'}
 
