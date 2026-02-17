@@ -6,7 +6,7 @@ from typing import Annotated
 from starlette import status
 from pydantic import BaseModel, Field
 from passlib.context import CryptContext
-from fastapi.security import OAuth2PasswordRequestForm
+from fastapi.security import OAuth2PasswordRequestForm, OAuth2PasswordBearer
 from jose import jwt, JWTError
 from datetime import datetime, timedelta, timezone
 
@@ -25,6 +25,7 @@ def get_db():
         db.close()
 db_dependency = Annotated[Session, Depends(get_db)]
 becrypt_context = CryptContext(schemes=['bcrypt'], deprecated = 'auto')
+oauth2_bearer = OAuth2PasswordBearer(tokenUrl='/test_auth/token')
 
 #Authenticate Users
 def authenticate_user(username: str, password:str, db):
@@ -36,12 +37,27 @@ def authenticate_user(username: str, password:str, db):
     return user
 SECRET_KEY = 'b197daa265a070e3a826a39c186d3555982f117b4799be36b492e77e7221b3a8'
 ALGORITHM = 'HS256'
+
 #Creating Access Token
 def create_access_token(username:str, user_id: int, expires_delta = timedelta):
     encode = {'subs': username, 'id': user_id}
     expire = datetime.now(timezone.utc) + expires_delta
     encode.update({'exp':expire})
     return jwt.encode(encode, SECRET_KEY, algorithm=ALGORITHM)
+
+#Getting current user and sending the token to endpoints for authorization
+async def get_current_user(token: Annotated[str, Depends(oauth2_bearer)]):
+    try:
+        payload = jwt.decode(token, SECRET_KEY, algorithm = [ALGORITHM])
+        username: str = payload.get('sub')
+        user_id: int = payload.get('id')
+
+        if username is None or user_id is None:
+            raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail='Could not validate user.')
+        return {'username': username, 'id': user_id}
+    except JWTError:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail='Could not validate user.')
+
 
 # Class Section
 
